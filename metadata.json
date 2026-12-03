@@ -1,0 +1,6 @@
+{
+  "name": "Koperasi Karyawan",
+  "description": "Portal pre-order paket kebutuhan pokok koperasi karyawan dengan sistem potong gaji bulanan, kontrol plafon otomatis, rekap vendor, dan invoice email.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
