@@ -49,7 +49,7 @@ export function downloadInvoicePdf(order: Order): void {
   doc.text(`Nama       : ${order.employeeNama}`, 14, 51);
   doc.text(`NIK        : ${order.employeeNik}`, 14, 57);
   doc.text(`Departemen : ${order.employeeDepartemen}`, 14, 63);
-  doc.text(`Email      : ${order.employeeEmail}`, 14, 69);
+  doc.text(`Email      : ${order.employeeEmail || 'Belum diisi'}`, 14, 69);
 
   doc.text(`Periode Order   : ${order.periodNama}`, 112, 51);
   doc.text(`Potong Gaji     : ${formatBulanIndonesia(order.bulanPemotongan)}`, 112, 57);
@@ -345,16 +345,16 @@ export function downloadEmployeeImportTemplateExcel(): void {
       Email: 'andi.saputra@perusahaan.co.id',
       Departemen: 'Produksi',
       Golongan: 'Golongan II',
-      Password: '123',
+      Password: '',
       Status: 'Aktif',
     },
     {
       NIK: '102412',
       Nama: 'Lina Marlina',
-      Email: 'lina.marlina@perusahaan.co.id',
+      Email: '',
       Departemen: 'Keuangan',
       Golongan: 'Golongan III',
-      Password: '123',
+      Password: '',
       Status: 'Aktif',
     },
   ];

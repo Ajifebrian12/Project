@@ -56,6 +56,8 @@ export interface Employee {
   role: UserRole;
   plafonOverride: number | null; // null = ikuti aturan departemen/default
   aktif: boolean;
+  mustChangePassword?: boolean;
+  passwordUpdatedAt?: string | null;
 }
 
 export interface PlafonConfig {
@@ -124,6 +126,33 @@ export interface EmailLog {
   attachmentName: string;
 }
 
+export type BannerFitMode = 'cover' | 'contain' | 'fill';
+
+export type BannerPosition =
+  | 'top-left'
+  | 'top'
+  | 'top-right'
+  | 'left'
+  | 'center'
+  | 'right'
+  | 'bottom-left'
+  | 'bottom'
+  | 'bottom-right';
+
+export interface LoginAppearanceConfig {
+  bannerUrl: string;
+  bannerOpacity: number;
+  bannerFit: BannerFitMode;
+  bannerScale: number;
+  bannerPosition: BannerPosition;
+  logoText: string;
+  logoImageUrl: string | null;
+  organizationHeader: string;
+  title: string;
+  description: string;
+  highlights: string[];
+}
+
 export interface KoperasiStoreState {
   items: ItemMaster[];
   packages: PackageProduct[];
@@ -133,6 +162,8 @@ export interface KoperasiStoreState {
   plafonConfig: PlafonConfig;
   plafonLogs: PlafonAuditLog[];
   emailLogs: EmailLog[];
+  loginBannerUrl: string;
+  loginAppearance: LoginAppearanceConfig;
 }
 
 export interface PlafonSummary {

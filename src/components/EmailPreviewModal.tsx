@@ -52,7 +52,10 @@ export function EmailPreviewModal({ order, emailLog, onClose }: EmailPreviewModa
           <div className="flex flex-wrap gap-x-2">
             <span className="text-slate-500 w-16 shrink-0">Kepada:</span>
             <span className="font-medium text-slate-900">
-              {order.employeeNama} &lt;{order.employeeEmail}&gt;
+              {order.employeeNama}{' '}
+              {order.employeeEmail.trim()
+                ? `<${order.employeeEmail}>`
+                : '(Email belum diisi)'}
             </span>
           </div>
           <div className="flex flex-wrap gap-x-2">

@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CalendarRange,
+  ChevronUp,
   ClipboardList,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
   Receipt,
+  Settings,
   ShoppingBasket,
   Users,
   X,
@@ -24,6 +27,7 @@ import { AdminOrders } from './AdminOrders';
 import { AdminPeriods } from './AdminPeriods';
 import { AdminCatalog } from './AdminCatalog';
 import { AdminEmployees } from './AdminEmployees';
+import { AdminBannerSettings } from './AdminBannerSettings';
 
 type AdminSection =
   | 'dashboard'
@@ -32,14 +36,17 @@ type AdminSection =
   | 'orders'
   | 'periods'
   | 'catalog'
-  | 'employees';
+  | 'employees'
+  | 'banner';
 
 interface AdminPortalProps {
   currentUser: Omit<Employee, 'password'>;
+  authToken: string;
   store: Omit<KoperasiStoreState, 'employees'> & {
     employees: Omit<Employee, 'password'>[];
   };
   onRefreshStore: () => Promise<void>;
+  onOpenChangePassword: () => void;
   onLogout: () => void;
   onOpenInvoice: (order: Order) => void;
   onOpenEmailPreview: (order: Order, emailLog?: EmailLog) => void;
@@ -48,8 +55,10 @@ interface AdminPortalProps {
 
 export function AdminPortal({
   currentUser,
+  authToken,
   store,
   onRefreshStore,
+  onOpenChangePassword,
   onLogout,
   onOpenInvoice,
   onOpenEmailPreview,
@@ -57,18 +66,74 @@ export function AdminPortal({
 }: AdminPortalProps) {
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [mobileAccountMenuOpen, setMobileAccountMenuOpen] = useState(false);
+  const desktopAccountRef = useRef<HTMLDivElement>(null);
+  const mobileAccountRef = useRef<HTMLDivElement>(null);
 
-  const menuItems: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'vendor', label: 'Rekap Order Vendor', icon: ShoppingBasket },
-    { id: 'payroll', label: 'Rekap Potongan Gaji', icon: Receipt },
-    { id: 'orders', label: 'Daftar Pesanan', icon: ClipboardList },
-    { id: 'periods', label: 'Kelola Periode', icon: CalendarRange },
-    { id: 'catalog', label: 'Paket & Item', icon: Package },
-    { id: 'employees', label: 'Data Karyawan', icon: Users },
+  useEffect(() => {
+    function handlePointerDown(e: MouseEvent) {
+      if (
+        desktopAccountRef.current &&
+        !desktopAccountRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+      if (
+        mobileAccountRef.current &&
+        !mobileAccountRef.current.contains(e.target as Node)
+      ) {
+        setMobileAccountMenuOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false);
+        setMobileAccountMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  const userInitial = (currentUser.nama.trim()[0] || 'A').toUpperCase();
+
+  const menuGroups: {
+    category: string;
+    items: { id: AdminSection; label: string; icon: typeof LayoutDashboard }[];
+  }[] = [
+    {
+      category: 'Ringkasan',
+      items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+    },
+    {
+      category: 'Transaksi & Rekap',
+      items: [
+        { id: 'orders', label: 'Daftar Pesanan', icon: ClipboardList },
+        { id: 'vendor', label: 'Rekap Order Vendor', icon: ShoppingBasket },
+        { id: 'payroll', label: 'Rekap Potongan Gaji', icon: Receipt },
+      ],
+    },
+    {
+      category: 'Data Master',
+      items: [
+        { id: 'periods', label: 'Kelola Periode', icon: CalendarRange },
+        { id: 'catalog', label: 'Paket & Item', icon: Package },
+        { id: 'employees', label: 'Data Karyawan', icon: Users },
+      ],
+    },
+    {
+      category: 'Pengaturan',
+      items: [{ id: 'banner', label: 'Tampilan Login', icon: ImageIcon }],
+    },
   ];
 
-  const activeTitle = menuItems.find((m) => m.id === section)?.label || 'Dashboard';
+  const allMenuItems = menuGroups.flatMap((g) => g.items);
+  const activeTitle = allMenuItems.find((m) => m.id === section)?.label || 'Dashboard';
 
   function selectSection(next: AdminSection) {
     setSection(next);
@@ -88,44 +153,97 @@ export function AdminPortal({
           </span>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = section === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => selectSection(item.id)}
-                className={`w-full min-h-[42px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-3 transition-colors cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'bg-emerald-700 text-white font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav aria-label="Menu Admin" className="flex-1 px-4 py-4 space-y-5 overflow-y-auto">
+          {menuGroups.map((group) => (
+            <div key={group.category} className="space-y-1">
+              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {group.category}
+              </div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectSection(item.id)}
+                    className={`w-full min-h-[40px] px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-3 transition-colors cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? 'bg-emerald-700 text-white font-semibold'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        <div className="p-4 border-t border-[#E2E8E5] space-y-3">
-          <div className="px-2">
-            <div className="text-xs font-semibold text-slate-900 truncate">
-              {currentUser.nama}
+        <div ref={desktopAccountRef} className="relative p-2.5 border-t border-[#E2E8E5]">
+          {accountMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Menu Akun Admin"
+              className="absolute left-2.5 right-2.5 bottom-full mb-2 bg-white rounded-2xl border border-[#E2E8E5] shadow-lg p-1.5 z-40 space-y-0.5"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  onOpenChangePassword();
+                }}
+                className="w-full min-h-[38px] px-3 py-2 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-900 text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>Setting Akun (Ganti Sandi)</span>
+              </button>
+              <div className="my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  onLogout();
+                }}
+                className="w-full min-h-[38px] px-3 py-2 rounded-xl hover:bg-rose-50 text-rose-700 text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>Log Out</span>
+              </button>
             </div>
-            <div className="text-[11px] text-slate-500 truncate">
-              NIK {currentUser.nik} · Pengurus
-            </div>
-          </div>
+          )}
+
           <button
             type="button"
-            onClick={onLogout}
-            className="w-full min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            aria-expanded={accountMenuOpen}
+            aria-haspopup="menu"
+            onClick={() => setAccountMenuOpen((prev) => !prev)}
+            className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+              accountMenuOpen ? 'bg-slate-100' : 'hover:bg-slate-100/80'
+            }`}
           >
-            <LogOut className="w-4 h-4" />
-            <span>Keluar Portal</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                {userInitial}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-900 truncate">
+                  {currentUser.nama}
+                </div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  {currentUser.nik} · Admin
+                </div>
+              </div>
+            </div>
+            <ChevronUp
+              className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
+                accountMenuOpen ? 'rotate-180 text-emerald-700' : ''
+              }`}
+            />
           </button>
         </div>
       </aside>
@@ -149,35 +267,98 @@ export function AdminPortal({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-              {menuItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => selectSection(item.id)}
-                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-3 ${
-                      isActive
-                        ? 'bg-emerald-700 text-white font-semibold'
-                        : 'text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+            <nav aria-label="Menu Admin Mobile" className="flex-1 p-4 space-y-5 overflow-y-auto">
+              {menuGroups.map((group) => (
+                <div key={group.category} className="space-y-1">
+                  <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    {group.category}
+                  </div>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = section === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectSection(item.id)}
+                        className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-3 ${
+                          isActive
+                            ? 'bg-emerald-700 text-white font-semibold'
+                            : 'text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
-            <div className="p-4 border-t border-[#E2E8E5]">
+            <div ref={mobileAccountRef} className="relative p-2.5 border-t border-[#E2E8E5]">
+              {mobileAccountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Menu Akun Admin Mobile"
+                  className="absolute left-2.5 right-2.5 bottom-full mb-2 bg-white rounded-2xl border border-[#E2E8E5] shadow-lg p-1.5 z-40 space-y-0.5"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileAccountMenuOpen(false);
+                      setMobileMenuOpen(false);
+                      onOpenChangePassword();
+                    }}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-900 text-xs font-semibold flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <Settings className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <span>Setting Akun (Ganti Sandi)</span>
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileAccountMenuOpen(false);
+                      setMobileMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl hover:bg-rose-50 text-rose-700 text-xs font-semibold flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    <span>Log Out</span>
+                  </button>
+                </div>
+              )}
+
               <button
                 type="button"
-                onClick={onLogout}
-                className="w-full min-h-[44px] px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 flex items-center justify-center gap-2"
+                aria-expanded={mobileAccountMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setMobileAccountMenuOpen((prev) => !prev)}
+                className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                  mobileAccountMenuOpen ? 'bg-slate-100' : 'hover:bg-slate-100/80'
+                }`}
               >
-                <LogOut className="w-4 h-4" />
-                <span>Keluar</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                    {userInitial}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 truncate">
+                      {currentUser.nama}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {currentUser.nik} · Admin
+                    </div>
+                  </div>
+                </div>
+                <ChevronUp
+                  className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
+                    mobileAccountMenuOpen ? 'rotate-180 text-emerald-700' : ''
+                  }`}
+                />
               </button>
             </div>
           </aside>
@@ -241,6 +422,7 @@ export function AdminPortal({
             <AdminOrders
               orders={store.orders}
               periods={store.periods}
+              authToken={authToken}
               onRefreshStore={onRefreshStore}
               onOpenInvoice={onOpenInvoice}
               onOpenEmailPreview={onOpenEmailPreview}
@@ -252,6 +434,7 @@ export function AdminPortal({
             <AdminPeriods
               periods={store.periods}
               orders={store.orders}
+              authToken={authToken}
               onRefreshStore={onRefreshStore}
               onNotify={onNotify}
             />
@@ -261,6 +444,7 @@ export function AdminPortal({
             <AdminCatalog
               items={store.items}
               packages={store.packages}
+              authToken={authToken}
               onRefreshStore={onRefreshStore}
               onNotify={onNotify}
             />
@@ -271,7 +455,17 @@ export function AdminPortal({
               employees={store.employees}
               orders={store.orders}
               periods={store.periods}
+              authToken={authToken}
               adminName={`${currentUser.nama} (${currentUser.nik})`}
+              onRefreshStore={onRefreshStore}
+              onNotify={onNotify}
+            />
+          )}
+
+          {section === 'banner' && (
+            <AdminBannerSettings
+              appearance={store.loginAppearance}
+              authToken={authToken}
               onRefreshStore={onRefreshStore}
               onNotify={onNotify}
             />

@@ -2,6 +2,7 @@ import {
   Employee,
   ItemMaster,
   KoperasiStoreState,
+  LoginAppearanceConfig,
   Order,
   OrderPeriod,
   PackageProduct,
@@ -465,6 +466,28 @@ export const SEED_PLAFON_LOGS: PlafonAuditLog[] = [
   },
 ];
 
+export const DEFAULT_LOGIN_BANNER_URL =
+  '/src/assets/images/koperasi_hero_banner_1794901718458.jpg';
+
+export const DEFAULT_LOGIN_APPEARANCE: LoginAppearanceConfig = {
+  bannerUrl: DEFAULT_LOGIN_BANNER_URL,
+  bannerOpacity: 100,
+  bannerFit: 'cover',
+  bannerScale: 100,
+  bannerPosition: 'center',
+  logoText: 'U',
+  logoImageUrl: null,
+  organizationHeader: 'SP LEM SPSI\nPT. Andhana Kirana Yasa',
+  title: 'UCIL (Usaha Kecil)',
+  description:
+    'Sistem pre-order khusus Usaha Kecil terjadwal oleh Admin, kuota 1 paket per karyawan setiap bulan, dan invoice resmi langsung ke email Anda.',
+  highlights: [
+    'Jadwal Buka-Tutup Order',
+    '1 Paket / Bulan',
+    'Invoice PDF Otomatis',
+  ],
+};
+
 export function createInitialStoreState(): KoperasiStoreState {
   return {
     items: structuredClone(SEED_ITEMS),
@@ -475,5 +498,7 @@ export function createInitialStoreState(): KoperasiStoreState {
     plafonConfig: structuredClone(SEED_PLAFON_CONFIG),
     plafonLogs: structuredClone(SEED_PLAFON_LOGS),
     emailLogs: [],
+    loginBannerUrl: DEFAULT_LOGIN_BANNER_URL,
+    loginAppearance: structuredClone(DEFAULT_LOGIN_APPEARANCE),
   };
 }

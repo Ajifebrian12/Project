@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   ClipboardList,
   Home,
+  KeyRound,
   LogOut,
   ShoppingBag,
   ShoppingCart,
@@ -26,10 +27,12 @@ type EmployeeTab = 'beranda' | 'katalog' | 'checkout' | 'riwayat';
 
 interface EmployeePortalProps {
   currentUser: Omit<Employee, 'password'>;
+  authToken: string;
   store: Omit<KoperasiStoreState, 'employees'> & {
     employees: Omit<Employee, 'password'>[];
   };
   onRefreshStore: () => Promise<void>;
+  onOpenChangePassword: () => void;
   onLogout: () => void;
   onOpenInvoice: (order: Order) => void;
   onOpenEmailPreview: (order: Order, emailLog?: EmailLog) => void;
@@ -38,8 +41,10 @@ interface EmployeePortalProps {
 
 export function EmployeePortal({
   currentUser,
+  authToken,
   store,
   onRefreshStore,
+  onOpenChangePassword,
   onLogout,
   onOpenInvoice,
   onOpenEmailPreview,
@@ -76,14 +81,22 @@ export function EmployeePortal({
   async function handleOrderCreated() {
     setSelectedPackageId(null);
     await onRefreshStore();
-    onNotify('Pesanan berhasil dibuat dan invoice dikirim ke email Anda.', 'success');
+    onNotify(
+      currentUser.email.trim()
+        ? 'Pesanan berhasil dibuat dan invoice dikirim ke email Anda.'
+        : 'Pesanan berhasil dibuat. Anda dapat mengunduh bukti invoice PDF di riwayat pesanan.',
+      'success'
+    );
   }
 
   async function handleCancelOrder(orderId: string) {
     const res = await fetch(`/api/orders/${orderId}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'Dibatalkan', actorRole: 'karyawan' }),
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({ status: 'Dibatalkan' }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -147,11 +160,20 @@ export function EmployeePortal({
             })}
           </nav>
 
-          {/* Zone 3: Single Action */}
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden sm:inline text-xs text-slate-500 whitespace-nowrap">
+          {/* Zone 3: User Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline text-xs text-slate-500 whitespace-nowrap mr-1">
               {currentUser.nama}
             </span>
+            <button
+              type="button"
+              onClick={onOpenChangePassword}
+              title="Ganti Kata Sandi Pribadi"
+              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="hidden sm:inline">Ganti Sandi</span>
+            </button>
             <button
               type="button"
               onClick={onLogout}
@@ -195,7 +217,7 @@ export function EmployeePortal({
 
         {activeTab === 'checkout' && (
           <EmployeeCheckout
-            employeeId={currentUser.id}
+            authToken={authToken}
             employeeEmail={currentUser.email}
             packages={store.packages}
             items={store.items}

@@ -11,6 +11,7 @@ import { PeriodStatusBadge } from '../StatusBadge';
 interface AdminPeriodsProps {
   periods: OrderPeriod[];
   orders: Order[];
+  authToken: string;
   onRefreshStore: () => Promise<void>;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
@@ -27,6 +28,7 @@ function toLocalDateTimeInput(isoString: string): string {
 export function AdminPeriods({
   periods,
   orders,
+  authToken,
   onRefreshStore,
   onNotify,
 }: AdminPeriodsProps) {
@@ -62,7 +64,10 @@ export function AdminPeriods({
     try {
       const res = await fetch('/api/periods', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify({
           nama,
           tanggalBuka: new Date(tanggalBuka).toISOString(),
@@ -106,7 +111,10 @@ export function AdminPeriods({
     try {
       const res = await fetch(`/api/periods/${periodId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify({
           nama: editNama,
           tanggalBuka: new Date(editTanggalBuka).toISOString(),
@@ -131,7 +139,10 @@ export function AdminPeriods({
     const nextStatus = period.status === 'Buka' ? 'Tutup' : 'Buka';
     const res = await fetch(`/api/periods/${period.id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
       body: JSON.stringify({ status: nextStatus }),
     });
     if (!res.ok) {

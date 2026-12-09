@@ -19,6 +19,7 @@ import {
 
 interface AdminEmployeeImportProps {
   employees: Omit<Employee, 'password'>[];
+  authToken: string;
   adminName: string;
   onRefreshStore: () => Promise<void>;
   onClose: () => void;
@@ -32,6 +33,7 @@ interface PreviewRow extends ImportedEmployeeRow {
 
 export function AdminEmployeeImport({
   employees,
+  authToken,
   adminName,
   onRefreshStore,
   onClose,
@@ -44,23 +46,36 @@ export function AdminEmployeeImport({
   const [importing, setImporting] = useState(false);
 
   function classifyRows(rows: ImportedEmployeeRow[]): PreviewRow[] {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return rows.map((row) => {
       const nikUpper = row.nik.trim().toUpperCase();
-      const existing = employees.find((e) => e.nik.toUpperCase() === nikUpper);
-      if (existing) {
-        return { ...row, nik: nikUpper, mode: 'update' };
-      }
-      if (!row.nama || !row.email) {
+      const cleanEmail = (row.email || '').trim();
+      const hasInvalidEmail = cleanEmail.length > 0 && !emailRegex.test(cleanEmail);
+
+      if (hasInvalidEmail) {
         return {
           ...row,
           nik: nikUpper,
+          email: cleanEmail,
           mode: 'invalid',
-          reason: !row.nama
-            ? 'Nama wajib diisi untuk karyawan baru'
-            : 'Email wajib diisi untuk karyawan baru',
+          reason: 'Format email tidak valid (atau kosongkan jika menyusul)',
         };
       }
-      return { ...row, nik: nikUpper, mode: 'baru' };
+
+      const existing = employees.find((e) => e.nik.toUpperCase() === nikUpper);
+      if (existing) {
+        return { ...row, nik: nikUpper, email: cleanEmail || undefined, mode: 'update' };
+      }
+      if (!row.nama || !row.nama.trim()) {
+        return {
+          ...row,
+          nik: nikUpper,
+          email: cleanEmail || undefined,
+          mode: 'invalid',
+          reason: 'Nama wajib diisi untuk karyawan baru',
+        };
+      }
+      return { ...row, nik: nikUpper, email: cleanEmail || undefined, mode: 'baru' };
     });
   }
 
@@ -108,7 +123,10 @@ export function AdminEmployeeImport({
     try {
       const res = await fetch('/api/employees/import', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify({ rows: validRows, adminName }),
       });
       const data = await res.json();
@@ -144,7 +162,7 @@ export function AdminEmployeeImport({
               Import Data Karyawan via Excel
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
-              Unduh template, isi atau ubah data karyawan (NIK, Nama, Email, Departemen, Golongan, Password, Status), lalu unggah untuk pratinjau.
+              Unduh template, isi atau ubah data karyawan (NIK &amp; Nama wajib; Email, Departemen, Golongan, Password, dan Status bersifat opsional / bisa menyusul), lalu unggah untuk pratinjau.
             </p>
           </div>
         </div>
@@ -322,7 +340,13 @@ export function AdminEmployeeImport({
                         <div className="text-[11px] text-rose-600">{row.reason}</div>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600">{row.email || '-'}</td>
+                    <td className="py-2.5 px-3 text-slate-600">
+                      {row.email ? (
+                        row.email
+                      ) : (
+                        <span className="text-slate-400 italic">Menyusul</span>
+                      )}
+                    </td>
                     <td className="py-2.5 px-3 text-slate-600">{row.departemen || '-'}</td>
                     <td className="py-2.5 px-4 text-right text-slate-700">
                       {row.golongan || 'Golongan II'}

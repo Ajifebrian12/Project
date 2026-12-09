@@ -11,6 +11,7 @@ import { OrderStatusBadge } from '../StatusBadge';
 interface AdminOrdersProps {
   orders: Order[];
   periods: OrderPeriod[];
+  authToken: string;
   onRefreshStore: () => Promise<void>;
   onOpenInvoice: (order: Order) => void;
   onOpenEmailPreview: (order: Order, emailLog?: EmailLog) => void;
@@ -28,6 +29,7 @@ const ALL_STATUSES: OrderStatus[] = [
 export function AdminOrders({
   orders,
   periods,
+  authToken,
   onRefreshStore,
   onOpenInvoice,
   onOpenEmailPreview,
@@ -59,8 +61,11 @@ export function AdminOrders({
     try {
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus, actorRole: 'admin' }),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ status: nextStatus }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -84,6 +89,9 @@ export function AdminOrders({
     try {
       const res = await fetch(`/api/orders/${order.id}/resend-invoice`, {
         method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
       });
       const data = await res.json();
       if (!res.ok) {

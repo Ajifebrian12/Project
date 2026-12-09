@@ -65,6 +65,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 interface AdminCatalogProps {
   items: ItemMaster[];
   packages: PackageProduct[];
+  authToken: string;
   onRefreshStore: () => Promise<void>;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
@@ -87,6 +88,7 @@ const FOTO_PRESETS = [
 export function AdminCatalog({
   items,
   packages,
+  authToken,
   onRefreshStore,
   onNotify,
 }: AdminCatalogProps) {
@@ -139,7 +141,10 @@ export function AdminCatalog({
     const method = editingItemId ? 'PATCH' : 'POST';
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
       body: JSON.stringify({
         nama: itemNama,
         satuan: itemSatuan,
@@ -157,7 +162,10 @@ export function AdminCatalog({
   }
 
   async function handleDeleteItem(id: string) {
-    const res = await fetch(`/api/items/${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/items/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
     const data = await res.json();
     if (!res.ok) {
       onNotify(data.error || 'Item tidak dapat dihapus.', 'error');
@@ -197,7 +205,10 @@ export function AdminCatalog({
     const method = editingPkgId ? 'PATCH' : 'POST';
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
       body: JSON.stringify({
         nama: pkgNama,
         deskripsi: pkgDeskripsi,
@@ -224,7 +235,10 @@ export function AdminCatalog({
   async function handleTogglePkgActive(pkg: PackageProduct) {
     const res = await fetch(`/api/packages/${pkg.id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
       body: JSON.stringify({ aktif: !pkg.aktif }),
     });
     if (res.ok) {
@@ -259,7 +273,10 @@ export function AdminCatalog({
       const dataUrl = await compressImageToDataUrl(file);
       const res = await fetch(`/api/packages/${targetPkgId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify({ fotoUrl: dataUrl }),
       });
       if (!res.ok) {

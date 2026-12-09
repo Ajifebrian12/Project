@@ -28,7 +28,7 @@ import { downloadInvoicePdf } from '../../lib/exportHelpers';
 import { QuotaBanner } from './QuotaBanner';
 
 interface EmployeeCheckoutProps {
-  employeeId: string;
+  authToken: string;
   employeeEmail: string;
   packages: PackageProduct[];
   items: ItemMaster[];
@@ -37,7 +37,7 @@ interface EmployeeCheckoutProps {
   quotaSummary: MonthlyQuotaSummary;
   selectedPackageId: string | null;
   onClearSelection: () => void;
-  onOrderCreated: (order: Order, emailLog: EmailLog) => void;
+  onOrderCreated: (order: Order, emailLog: EmailLog | null) => void;
   onOpenInvoice: (order: Order) => void;
   onOpenEmailPreview: (order: Order, emailLog?: EmailLog) => void;
   onBackToCatalog: () => void;
@@ -45,7 +45,7 @@ interface EmployeeCheckoutProps {
 }
 
 export function EmployeeCheckout({
-  employeeId,
+  authToken,
   employeeEmail,
   packages,
   items,
@@ -65,7 +65,7 @@ export function EmployeeCheckout({
   const [error, setError] = useState<string | null>(null);
   const [submittedResult, setSubmittedResult] = useState<{
     order: Order;
-    emailLog: EmailLog;
+    emailLog: EmailLog | null;
   } | null>(null);
 
   const selectedPkg =
@@ -104,9 +104,11 @@ export function EmployeeCheckout({
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify({
-          employeeId,
           periodId: activePeriod.id,
           items: [{ packageId: selectedPkg.id, qty: 1 }],
           agreedPayrollDeduction: agreed,
@@ -139,7 +141,9 @@ export function EmployeeCheckout({
         <div className="space-y-2">
           <h1 className="text-2xl font-bold text-slate-900">Pesanan Berhasil Dibuat!</h1>
           <p className="text-base font-medium text-emerald-800">
-            Invoice telah dikirim ke email Anda ({employeeEmail}).
+            {employeeEmail.trim()
+              ? `Invoice telah dikirim ke email Anda (${employeeEmail}).`
+              : 'Pesanan Anda telah tercatat. Unduh Invoice PDF di bawah sebagai bukti pemesanan.'}
           </p>
           <p className="text-sm text-slate-600">
             Nomor Invoice:{' '}
@@ -161,7 +165,7 @@ export function EmployeeCheckout({
           </button>
           <button
             type="button"
-            onClick={() => onOpenEmailPreview(order, emailLog)}
+            onClick={() => onOpenEmailPreview(order, emailLog ?? undefined)}
             className="min-h-[48px] px-5 py-3 rounded-xl border border-emerald-600 text-emerald-800 hover:bg-emerald-50 font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Mail className="w-4 h-4" />

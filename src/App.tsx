@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, RefreshCw, X } from 'lucide-react';
 import {
   EmailLog,
@@ -7,6 +7,8 @@ import {
   Order,
 } from './types/koperasi';
 import { LoginScreen } from './components/LoginScreen';
+import { ForceChangePasswordScreen } from './components/ForceChangePasswordScreen';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { EmployeePortal } from './components/employee/EmployeePortal';
 import { AdminPortal } from './components/admin/AdminPortal';
 import { InvoiceModal } from './components/InvoiceModal';
@@ -16,11 +18,31 @@ type StorePayload = Omit<KoperasiStoreState, 'employees'> & {
   employees: Omit<Employee, 'password'>[];
 };
 
+function readResetTokenFromUrl(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('reset_token')?.trim() || null;
+    if (token) {
+      // Hapus token dari address bar agar tidak bocor di riwayat browser/referrer
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    return token;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [store, setStore] = useState<StorePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<Omit<Employee, 'password'> | null>(null);
+  const [authToken, setAuthToken] = useState<string>('');
+  const authTokenRef = useRef<string>('');
+  const [resetTokenFromUrl, setResetTokenFromUrl] = useState<string | null>(() =>
+    readResetTokenFromUrl()
+  );
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
 
   const [activeInvoiceOrder, setActiveInvoiceOrder] = useState<Order | null>(null);
   const [activeEmailModal, setActiveEmailModal] = useState<{
@@ -42,9 +64,12 @@ export default function App() {
     }, 4500);
   }, []);
 
-  const fetchStore = useCallback(async () => {
+  const fetchStore = useCallback(async (overrideToken?: string) => {
+    const tokenToUse = overrideToken !== undefined ? overrideToken : authTokenRef.current;
     try {
-      const res = await fetch('/api/state');
+      const res = await fetch('/api/state', {
+        headers: tokenToUse ? { Authorization: `Bearer ${tokenToUse}` } : undefined,
+      });
       if (!res.ok) throw new Error('Gagal memuat data UCIL (Usaha Kecil).');
       const data = (await res.json()) as StorePayload;
       setStore(data);
@@ -57,10 +82,40 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetchStore();
+    fetchStore('');
   }, [fetchStore]);
 
-  // Keep currentUser synced if store refreshes (e.g. name/email/aktif edited)
+  const handleLogout = useCallback(() => {
+    const activeToken = authTokenRef.current;
+    if (activeToken) {
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${activeToken}` },
+      }).catch(() => {});
+    }
+    authTokenRef.current = '';
+    setAuthToken('');
+    setCurrentUser(null);
+    setShowChangePasswordModal(false);
+    fetchStore('');
+  }, [fetchStore]);
+
+  const handleLoginSuccess = useCallback(
+    async (user: Omit<Employee, 'password'>, token: string) => {
+      authTokenRef.current = token;
+      setAuthToken(token);
+      setCurrentUser(user);
+      await fetchStore(token);
+      if (user.mustChangePassword) {
+        notify('Silakan buat kata sandi pribadi Anda untuk melanjutkan.', 'success');
+      } else {
+        notify(`Selamat datang, ${user.nama}.`, 'success');
+      }
+    },
+    [fetchStore, notify]
+  );
+
+  // Keep currentUser synced if store refreshes (e.g. name/email/aktif/mustChangePassword edited)
   const syncedUser =
     currentUser && store
       ? store.employees.find((e) => e.id === currentUser.id) || currentUser
@@ -137,17 +192,30 @@ export default function App() {
 
       {!syncedUser ? (
         <LoginScreen
-          onLoginSuccess={(user) => {
-            setCurrentUser(user);
-            notify(`Selamat datang, ${user.nama}.`, 'success');
+          appearance={store.loginAppearance}
+          initialResetToken={resetTokenFromUrl}
+          onClearResetToken={() => setResetTokenFromUrl(null)}
+          onLoginSuccess={handleLoginSuccess}
+        />
+      ) : syncedUser.mustChangePassword ? (
+        <ForceChangePasswordScreen
+          currentUser={syncedUser}
+          authToken={authToken}
+          onPasswordUpdated={async (updatedUser) => {
+            setCurrentUser(updatedUser);
+            await fetchStore();
+            notify('Kata sandi pribadi aktif. Selamat menggunakan portal UCIL.', 'success');
           }}
+          onLogout={handleLogout}
         />
       ) : syncedUser.role === 'admin' ? (
         <AdminPortal
           currentUser={syncedUser}
+          authToken={authToken}
           store={store}
-          onRefreshStore={fetchStore}
-          onLogout={() => setCurrentUser(null)}
+          onRefreshStore={() => fetchStore()}
+          onOpenChangePassword={() => setShowChangePasswordModal(true)}
+          onLogout={handleLogout}
           onOpenInvoice={(order) => setActiveInvoiceOrder(order)}
           onOpenEmailPreview={(order, emailLog) => {
             const latestLog =
@@ -159,9 +227,11 @@ export default function App() {
       ) : (
         <EmployeePortal
           currentUser={syncedUser}
+          authToken={authToken}
           store={store}
-          onRefreshStore={fetchStore}
-          onLogout={() => setCurrentUser(null)}
+          onRefreshStore={() => fetchStore()}
+          onOpenChangePassword={() => setShowChangePasswordModal(true)}
+          onLogout={handleLogout}
           onOpenInvoice={(order) => setActiveInvoiceOrder(order)}
           onOpenEmailPreview={(order, emailLog) => {
             const latestLog =
@@ -169,6 +239,19 @@ export default function App() {
             setActiveEmailModal({ order, emailLog: latestLog });
           }}
           onNotify={notify}
+        />
+      )}
+
+      {/* Modal Ganti Kata Sandi Pribadi */}
+      {showChangePasswordModal && syncedUser && (
+        <ChangePasswordModal
+          authToken={authToken}
+          onClose={() => setShowChangePasswordModal(false)}
+          onPasswordChanged={async (updatedUser) => {
+            setCurrentUser(updatedUser);
+            await fetchStore();
+            notify('Kata sandi pribadi Anda berhasil diperbarui.', 'success');
+          }}
         />
       )}
 

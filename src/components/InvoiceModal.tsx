@@ -61,7 +61,9 @@ export function InvoiceModal({ order, onClose, onOpenEmailPreview }: InvoiceModa
               <div className="text-xs text-slate-600 tabular-nums">
                 NIK {order.employeeNik} · {order.employeeDepartemen}
               </div>
-              <div className="text-xs text-slate-500 truncate">{order.employeeEmail}</div>
+              <div className="text-xs text-slate-500 truncate">
+                {order.employeeEmail.trim() || 'Email belum diisi'}
+              </div>
             </div>
             <div className="space-y-1 sm:border-l sm:border-[#E2E8E5] sm:pl-4">
               <div className="text-xs font-medium text-slate-500">Skema Pembayaran</div>
